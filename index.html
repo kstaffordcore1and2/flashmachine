@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Flashcard Machine</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        machine: {
+                            base: '#0B1120',
+                            surface: '#1E293B',
+                            highlight: '#06B6D4',
+                            accent: '#F59E0B',
+                            text: '#E2E8F0',
+                            dim: '#64748B',
+                        }
+                    },
+                    fontFamily: {
+                        mono: ['"Share Tech Mono"', 'monospace'],
+                        sans: ['"Roboto"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        body {
+            margin: 0;
+            background-color: #0B1120;
+            color: #E2E8F0;
+            font-family: 'Roboto', sans-serif;
+        }
+
+        /* Tech Grid Background */
+        .tech-bg {
+            background-color: #0B1120;
+            background-image: linear-gradient(rgba(6, 182, 212, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(6, 182, 212, 0.05) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #1E293B;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+            border: 2px solid #1E293B;
+        }
+
+            ::-webkit-scrollbar-thumb:hover {
+                background: #06B6D4;
+            }
+
+        /* --- STRICT 3D FLIP CSS --- */
+        .scene {
+            perspective: 1000px;
+        }
+
+        .card-ratio {
+            aspect-ratio: 16/10;
+        }
+
+        @media (min-width: 768px) {
+            .card-ratio {
+                aspect-ratio: 2/1;
+            }
+        }
+
+        .card-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            transform-style: preserve-3d;
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden; /* Safari */
+            backface-visibility: hidden;
+            top: 0;
+            left: 0;
+            transform: translate3d(0,0,0);
+            background-color: #1E293B;
+            border: 1px solid #334155;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -2px rgba(0, 0, 0, 0.3);
+        }
+
+        .card-front {
+            transform: rotateY(0deg);
+            z-index: 2;
+        }
+
+        .card-back {
+            transform: rotateY(180deg);
+            z-index: 1;
+        }
+
+        .card-container.is-flipped {
+            transform: rotateY(180deg);
+        }
+
+            .card-container.is-flipped .card-back {
+                z-index: 2;
+            }
+
+            .card-container.is-flipped .card-front {
+                z-index: 1;
+            }
+
+        .scanlines {
+            background: linear-gradient( to bottom, rgba(255,255,255,0), rgba(255,255,255,0) 50%, rgba(0,0,0,0.1) 50%, rgba(0,0,0,0.1) );
+            background-size: 100% 4px;
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            z-index: 10;
+            opacity: 0.3;
+            border-radius: 0.75rem;
+        }
+
+        /* --- UTILITY CLASSES TO REPLACE ARBITRARY VALUES --- */
+        .glow-text-cyan {
+            text-shadow: 0 0 20px rgba(6,182,212,0.3);
+        }
+
+        .glow-box-cyan {
+            box-shadow: 0 0 15px rgba(6,182,212,0.3);
+        }
+
+        .glow-box-cyan-sm {
+            box-shadow: 0 0 10px rgba(6,182,212,0.3);
+        }
+
+        .glow-box-cyan-hover:hover {
+            box-shadow: 0 0 30px rgba(6,182,212,0.15);
+        }
+
+        .shadow-cyan-btn {
+            box-shadow: 0 4px 0 rgb(8,145,178);
+        }
+
+            .shadow-cyan-btn:hover {
+                box-shadow: 0 2px 0 rgb(8,145,178);
+            }
+
+            .shadow-cyan-btn:active {
+                box-shadow: none;
+            }
+
+        /* Transparent backgrounds/borders */
+        .bg-slate-900-95 {
+            background-color: rgba(15, 23, 42, 0.95);
+        }
+
+        .bg-cyan-500-10 {
+            background-color: rgba(6, 182, 212, 0.1);
+        }
+
+        .bg-blue-600-10 {
+            background-color: rgba(37, 99, 235, 0.1);
+        }
+
+        .bg-slate-800-50 {
+            background-color: rgba(30, 41, 59, 0.5);
+        }
+
+        .bg-cyan-900-50 {
+            background-color: rgba(22, 78, 99, 0.5);
+        }
+
+        .bg-cyan-500-20 {
+            background-color: rgba(6, 182, 212, 0.2);
+        }
+
+        .bg-cyan-950-30 {
+            background-color: rgba(8, 51, 68, 0.3);
+        }
+
+        .bg-amber-950-30 {
+            background-color: rgba(69, 26, 3, 0.3);
+        }
+
+        .bg-amber-900-20 {
+            background-color: rgba(120, 53, 15, 0.2);
+        }
+
+        .bg-black-40 {
+            background-color: rgba(0, 0, 0, 0.4);
+        }
+
+        .border-cyan-500-30 {
+            border-color: rgba(6, 182, 212, 0.3);
+        }
+
+        .border-cyan-900-50 {
+            border-color: rgba(22, 78, 99, 0.5);
+        }
+
+        .border-cyan-500-20 {
+            border-color: rgba(6, 182, 212, 0.2);
+        }
+
+        .border-amber-500-30 {
+            border-color: rgba(245, 158, 11, 0.3);
+        }
+
+        .border-amber-500-20 {
+            border-color: rgba(245, 158, 11, 0.2);
+        }
+
+        .border-slate-800-50 {
+            border-color: rgba(30, 41, 59, 0.5);
+        }
+
+        .text-cyan-500-80 {
+            color: rgba(6, 182, 212, 0.8);
+        }
+
+        .text-amber-500-80 {
+            color: rgba(245, 158, 11, 0.8);
+        }
+
+        .text-amber-200-80 {
+            color: rgba(253, 230, 138, 0.8);
+        }
+
+        .pl-custom {
+            padding-left: 38px;
+        }
+    </style>
+</head>
+<body class="tech-bg min-h-screen flex flex-col overflow-hidden">
+    <div id="root" class="flex-grow flex flex-col"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- ICON COMPONENTS ---
+        const ChevronLeft = ({ size = 24 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>;
+        const ChevronRight = ({ size = 24 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>;
+        const RotateCw = ({ size = 24, className="" }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>;
+        const Shuffle = ({ size = 24 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l14.2-12.6c.8-1.1 2-1.7 3.3-1.7H22"/><path d="M2 6h1.4c1.3 0 2.5.6 3.3 1.7l14.2 12.6c.8 1.1 2 1.7 3.3 1.7H22"/></svg>;
+        const Cpu = ({ size = 24, className="" }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect x="4" y="4" width="16" height="16" rx="2" /><rect x="9" y="9" width="6" height="6" /><path d="M9 1v3"/><path d="M15 1v3"/><path d="M9 20v3"/><path d="M15 20v3"/><path d="M20 9h3"/><path d="M20 14h3"/><path d="M1 9h3"/><path d="M1 14h3"/></svg>;
+        const Upload = ({ size = 24, className="" }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>;
+        const Table = ({ size = 24 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7m0-18H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7m0-18v18"/></svg>;
+
+        const DEFAULT_DATA = [
+            {
+                id: 1,
+                question: "Welcome to The Flashcard Machine. Flip or reveal the card for instructions on how to use this flashcard machine.",
+                answer: "CSV FORMAT PROTOCOL:\n\nColumn A: Question\nColumn B: Answer\n\n(No header row required) \n\n Click the 'Upload CSV' button in the upper right"
+            },
+            { id: 2, question: "Sample Input 001", answer: "Sample Output 001" }
+        ];
+
+        function FlashcardApp() {
+            const [cards, setCards] = useState(DEFAULT_DATA);
+            const [currentIndex, setCurrentIndex] = useState(0);
+            const [isFlipped, setIsFlipped] = useState(false);
+            const [fileName, setFileName] = useState("");
+            const [showDebug, setShowDebug] = useState(false);
+            const fileInputRef = useRef(null);
+
+            useEffect(() => {
+                const handleKeyDown = (e) => {
+                    if (e.key === 'ArrowRight' || e.key === ' ') {
+                        if (!isFlipped) setIsFlipped(true);
+                        else nextCard();
+                    } else if (e.key === 'ArrowLeft') {
+                        prevCard();
+                    } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                        setIsFlipped(prev => !prev);
+                    }
+                };
+                window.addEventListener('keydown', handleKeyDown);
+                return () => window.removeEventListener('keydown', handleKeyDown);
+            }, [isFlipped, currentIndex, cards]);
+
+            const nextCard = () => {
+                setIsFlipped(false);
+                setTimeout(() => {
+                    setCurrentIndex((prev) => (prev + 1) % cards.length);
+                }, 300);
+            };
+
+            const prevCard = () => {
+                setIsFlipped(false);
+                setTimeout(() => {
+                    setCurrentIndex((prev) => (prev - 1 + cards.length) % cards.length);
+                }, 300);
+            };
+
+            const shuffleCards = () => {
+                setIsFlipped(false);
+                setTimeout(() => {
+                    const shuffled = [...cards].sort(() => Math.random() - 0.5);
+                    setCards(shuffled);
+                    setCurrentIndex(0);
+                }, 300);
+            };
+
+            const parseCSV = (text) => {
+                const clean = (s) => {
+                    if (!s) return '';
+                    s = s.trim();
+                    if (s.startsWith('"') && s.endsWith('"')) s = s.slice(1, -1);
+                    return s.replace(/""/g, '"').trim();
+                };
+
+                const splitLine = (line) => {
+                    let inQuote = false;
+                    for (let i = 0; i < line.length; i++) {
+                        if (line[i] === '"') {
+                            if (line[i+1] !== '"') inQuote = !inQuote;
+                            else i++;
+                        }
+                        else if (line[i] === ',' && !inQuote) {
+                            return [line.slice(0, i), line.slice(i + 1)];
+                        }
+                    }
+                    return [line, ''];
+                };
+
+                const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+                const result = [];
+                let start = 0;
+                if (lines[0].toLowerCase().includes('question') && lines[0].toLowerCase().includes('answer')) {
+                    start = 1;
+                }
+
+                for (let i = start; i < lines.length; i++) {
+                    const line = lines[i].trim();
+                    if (!line) continue;
+
+                    const [rawQ, rawA] = splitLine(line);
+                    const q = clean(rawQ);
+                    const a = clean(rawA);
+
+                    if (q && a) {
+                        result.push({ id: result.length + 1, question: q, answer: a });
+                    }
+                }
+                return result;
+            };
+
+            const handleFileUpload = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                setFileName(file.name);
+                const reader = new FileReader();
+                reader.onload = (evt) => {
+                    try {
+                        const parsed = parseCSV(evt.target.result);
+                        if (parsed.length > 0) {
+                            setCards(parsed);
+                            setCurrentIndex(0);
+                            setIsFlipped(false);
+                        } else {
+                            alert("No valid cards found. Please check your CSV format.");
+                        }
+                    } catch (err) {
+                        console.error(err);
+                        alert("Error parsing file.");
+                    }
+                };
+                reader.readAsText(file);
+            };
+
+            const current = cards[currentIndex] || {};
+
+            return (
+                <div className="flex flex-col items-center justify-center p-4 min-h-screen">
+
+                    {/* Glow Effects */}
+                    <div className="fixed top-0 left-0 w-full h-full pointer-events-none overflow-hidden z-0">
+                        <div className="absolute top-10 left-10 w-64 h-64 bg-cyan-500-10 rounded-full blur-[80px]"></div>
+                        <div className="absolute bottom-10 right-10 w-64 h-64 bg-blue-600-10 rounded-full blur-[80px]"></div>
+                    </div>
+
+                    {/* HEADER */}
+                    <header className="relative z-10 w-full max-w-4xl flex flex-col md:flex-row items-center justify-between gap-6 mb-10 mt-6 border-b border-cyan-900-50 pb-6">
+                        <div className="flex items-center gap-4">
+                            <div className="p-3 bg-slate-800 border border-cyan-500-30 rounded glow-box-cyan">
+                                <Cpu size={32} className="text-cyan-400 animate-pulse" />
+                            </div>
+                            <div>
+                                <h1 className="text-4xl font-bold font-mono text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500 tracking-tight glow-text-cyan">
+                                    THE FLASHCARD MACHINE
+                                </h1>
+                                <p className="text-cyan-700 font-mono text-sm tracking-widest mt-1">SYSTEM STATUS: ONLINE // MODE: LEARNING</p>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                            <button
+                                onClick={() => setShowDebug(!showDebug)}
+                                className={`p-2 rounded border font-mono text-xs uppercase tracking-wider transition-all ${showDebug ? 'bg-cyan-900-50 border-cyan-400 text-cyan-300 glow-box-cyan-sm' : 'bg-slate-800 border-slate-700 text-slate-400 hover:border-cyan-500-20 hover:text-cyan-400'}`}
+                                title="Debug View"
+                            >
+                                <Table size={18} />
+                            </button>
+
+                            <input type="file" accept=".csv" ref={fileInputRef} onChange={handleFileUpload} className="hidden" />
+                            <button
+                                onClick={() => fileInputRef.current.click()}
+                                className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-cyan-500 hover:text-cyan-400 rounded text-sm text-slate-300 transition-all shadow-md font-mono uppercase tracking-wide group"
+                            >
+                                <Upload size={16} className="group-hover:animate-bounce" />
+                                {fileName ? 'RELOAD DATA' : 'UPLOAD CSV'}
+                            </button>
+                        </div>
+                    </header>
+
+                    {/* DEBUG VIEW */}
+                    {showDebug && (
+                        <div className="z-20 w-full max-w-4xl mb-6 bg-slate-900-95 border border-cyan-500-30 rounded p-4 shadow-2xl overflow-hidden backdrop-blur-sm">
+                            <div className="flex justify-between items-center mb-2 font-mono border-b border-slate-800 pb-2">
+                                <h3 className="text-sm font-bold text-cyan-400">:: MEMORY DUMP ({cards.length} ITEMS) ::</h3>
+                                <button onClick={() => setShowDebug(false)} className="text-xs text-slate-500 hover:text-red-400">[CLOSE]</button>
+                            </div>
+                            <div className="max-h-48 overflow-y-auto text-xs text-slate-400 font-mono space-y-1 p-2 bg-black-40 rounded">
+                                {cards.map((c, i) => (
+                                    <div key={i} className="border-b border-slate-800-50 pb-1">
+                                        <span className="text-cyan-600">[{i.toString().padStart(3, '0')}] Q:</span> {c.question.substring(0, 50)}... <br/>
+                                        <span className="text-blue-600 pl-custom">A:</span> {c.answer.substring(0, 50)}...
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* MAIN CARD SCENE */}
+                    <div className="z-10 w-full max-w-3xl scene card-ratio relative group mb-10">
+                        <div className={`card-container ${isFlipped ? 'is-flipped' : ''}`}>
+
+                            {/* FRONT FACE */}
+                            <div
+                                className="card-face card-front border-t-4 border-t-cyan-500 p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-all glow-box-cyan-hover group"
+                                onClick={() => setIsFlipped(true)}
+                            >
+                                <div className="scanlines rounded-2xl"></div>
+                                <div className="absolute top-4 left-4 font-mono text-cyan-500-80 text-xs tracking-widest border border-cyan-500-30 px-2 py-1 rounded bg-cyan-950-30">
+                                    INPUT :: {String(currentIndex + 1).padStart(3, '0')} / {String(cards.length).padStart(3, '0')}
+                                </div>
+                                <div className="w-full overflow-y-auto max-h-full flex items-center justify-center z-10">
+                                    <p className="text-xl md:text-3xl font-medium text-slate-100 leading-relaxed whitespace-pre-wrap font-sans">
+                                        {current.question}
+                                    </p>
+                                </div>
+                                <p className="absolute bottom-4 text-xs font-mono text-cyan-600 animate-pulse tracking-widest">
+                                    [ CLICK TO PROCESS ]
+                                </p>
+                                {/* Decorative corners */}
+                                <div className="absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-cyan-500-20 rounded-tr-lg"></div>
+                                <div className="absolute bottom-0 left-0 w-8 h-8 border-b-2 border-l-2 border-cyan-500-20 rounded-bl-lg"></div>
+                            </div>
+
+                            {/* BACK FACE */}
+                            <div
+                                className="card-face card-back border-t-4 border-t-amber-500 p-8 flex flex-col items-center justify-center text-center cursor-pointer bg-slate-900"
+                                onClick={() => setIsFlipped(false)}
+                            >
+                                <div className="scanlines rounded-2xl"></div>
+                                <div className="absolute top-4 left-4 font-mono text-amber-500-80 text-xs tracking-widest border border-amber-500-30 px-2 py-1 rounded bg-amber-950-30">
+                                    OUTPUT
+                                </div>
+                                <div className="w-full overflow-y-auto max-h-full flex flex-col items-center justify-center z-10">
+                                    <p className="text-xl md:text-2xl font-semibold text-white leading-relaxed whitespace-pre-wrap font-sans">
+                                        {current.answer}
+                                    </p>
+                                    {current.note && (
+                                        <div className="mt-6 text-sm text-amber-200-80 font-mono bg-amber-900-20 p-3 rounded border-l-2 border-amber-500 w-full text-left">
+                                            <span className="font-bold text-amber-500">NOTE_</span> {current.note}
+                                        </div>
+                                    )}
+                                </div>
+                                <p className="absolute bottom-4 text-xs font-mono text-amber-700 tracking-widest">
+                                    [ RESET CYCLE ]
+                                </p>
+                                {/* Decorative corners */}
+                                <div className="absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-amber-500-20 rounded-tr-lg"></div>
+                                <div className="absolute bottom-0 left-0 w-8 h-8 border-b-2 border-l-2 border-amber-500-20 rounded-bl-lg"></div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    {/* CONTROLS */}
+                    <div className="z-10 flex flex-wrap gap-4 justify-center items-center">
+                        <button
+                            onClick={prevCard}
+                            className="p-4 rounded-full bg-slate-800 text-slate-400 hover:text-cyan-400 border border-slate-700 hover:border-cyan-500 shadow-lg transition-all active:scale-95 active:shadow-inner"
+                            title="PREV"
+                        >
+                            <ChevronLeft size={28} />
+                        </button>
+
+                        <button
+                            onClick={() => setIsFlipped(!isFlipped)}
+                            className="px-8 py-4 rounded bg-cyan-600 text-white font-mono font-bold tracking-wider hover:bg-cyan-500 shadow-cyan-btn hover:translate-y-[2px] active:shadow-none active:translate-y-[4px] transition-all flex items-center gap-3 border border-cyan-400"
+                        >
+                            <RotateCw size={20} className={`transition-transform duration-500 ${isFlipped ? 'rotate-180' : ''}`} />
+                            {isFlipped ? 'SHOW INPUT' : 'REVEAL DATA'}
+                        </button>
+
+                        <button
+                            onClick={nextCard}
+                            className="p-4 rounded-full bg-slate-800 text-slate-400 hover:text-cyan-400 border border-slate-700 hover:border-cyan-500 shadow-lg transition-all active:scale-95 active:shadow-inner"
+                            title="NEXT"
+                        >
+                            <ChevronRight size={28} />
+                        </button>
+                    </div>
+
+                    <div className="z-10 mt-8">
+                        <button
+                            onClick={shuffleCards}
+                            className="flex items-center gap-2 text-xs font-mono text-slate-500 hover:text-cyan-400 transition-colors uppercase tracking-widest"
+                        >
+                            <Shuffle size={14} /> Randomize Sequence
+                        </button>
+                    </div>
+
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<FlashcardApp />);
+    </script>
+</body>
+</html>
